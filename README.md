@@ -151,6 +151,29 @@ numbers); floor-heavy numbers `k·2^m - 1` are the Riesel and Mersenne numbers (
 `LucasLehmer`). The open question MSE 4887134 (is `3·2^k + 1` prime iff `2^(N-1) ≡ 1 mod N`?) lives exactly in
 the ceil-heavy family.
 
+### 9. Cohn's irreducibility criterion (`Cohn.lean`)
+
+```
+digitPoly b n := ∑ dᵢ Xⁱ          where n = ∑ dᵢ bⁱ (base-b digits)
+(digitPoly b n).eval N = reinterpret b N n                       (digitPoly_eval)
+3 ≤ b, p prime, b ≤ p  →  Irreducible (digitPoly b p) in ℤ[X]     (cohn)
+```
+
+A baseNJumper jump is evaluation of the digit polynomial, and **a prime's digit polynomial
+is irreducible** in every base `b ≥ 3`. So the jump images of a prime, `reinterpret b N p`, are all values
+of one irreducible polynomial. This is A. Cohn's criterion (Pólya–Szegő), proved here along the lines
+of M. Ram Murty, *Prime numbers and irreducible polynomials* (Amer. Math. Monthly 109, 2002):
+
+1. Root bound (`sum_ne_zero`): if the coefficients are in `[0, b-1]`, every complex root `α` has `Re α < 0` or
+   `|α| < b - 1`. The top two terms satisfy `|aₙz + aₙ₋₁| ≥ |z|` when `Re z ≥ 0`. The rest is a geometric
+   sum below `|z|ⁿ - |z|`.
+2. So `|b - α| > 1`, and a nonconstant factor `g` has `|g(b)| = |lc g| ∏ |b - α| > 1` (`factor_eval`).
+3. `p = g(b) h(b)` is prime, so one factor is constant; it divides the leading digit `< p`, so it is `±1`.
+
+The general form `irreducible_of_eval_prime` only needs coefficients in `[0, b-1]`, not actual digits.
+Base 2 (Brillhart–Filaseta–Odlyzko) needs a finer root bound and is not done yet.
+As far as we know, Cohn's criterion is not in Mathlib (checked against the Mathlib pinned in `lean-toolchain`).
+
 ## The Toeplitz complexity theorem (BEP form)
 
 Call `c` a **σ-Toeplitz word** if `c(2k+1) = α` for `k ≥ 1` and `c(2k) = σ(c(k))` for a permutation `σ` of a finite

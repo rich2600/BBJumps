@@ -12,3 +12,6 @@ name = "BBJumps"
 [[lean_lib]]
 name = "A401524"
 roots = ["Applications.A401524"]
+
+[[lean_lib]]
+name = "Cohn"
