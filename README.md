@@ -92,6 +92,63 @@ F(2M) = F(M),  F(2M+1) = F(M)  for M ≥ 2
 
 A count that is invariant under the floor walk on its argument is decided by the two leading bits.
 
+### 6. Carry freezing (the jump hybrid)
+
+Let `E` read the binary digits of `n` in base 3 (baseNJumper's `expand 3 2`) and `R` read base 3 digits in base 2
+(`reinterpret 3 2`). Adding two `E`-images in base 3 never carries: a column with two 1 bits becomes the digit 2
+and the carry is **frozen** in place. `R` then performs the carries:
+
+```
+E(a) + E(b) = E(a xor b) + 2 E(a and b)     (no base 3 carry)          (E_add)
+R(E(a) + E(b)) = a + b                      (carry resolution)         (R_E_add)
+R(E(a)) = a                                                            (R_E)
+4 E(x) = E(D x) + 2 E(x and 2x)             (the orbital, frozen)      (E_orbital)
+```
+
+The binary carry law of principle 2 is the image of the frozen base 3 law under `R`: **a base jump down is a carry
+resolution map, a base jump up is a carry-freezing embedding.** In the frozen world the orbital step is
+multiplication by 4. This is the binary case of Kronecker substitution (numbers as digit polynomials evaluated at
+a base), read through BEP.
+
+### 7. The halving principle from any base
+
+```
+F(2M) = F(M) = F(2M+1) for M ≥ M₀   ⟹   F(L) = F(⌊L / 2^k⌋) whenever ⌊L / 2^k⌋ ≥ M₀      (halving_from)
+```
+
+## The Toeplitz complexity theorem (BEP form)
+
+Call `c` a **σ-Toeplitz word** if `c(2k+1) = α` for `k ≥ 1` and `c(2k) = σ(c(k))` for a permutation `σ` of a finite
+alphabet (optionally with marked letters at the powers of 2). Let `RS(L)` count the length `L` factors with two
+different right extensions.
+
+> **Theorem.** `RS(2M) = RS(2M+1) = RS(M)` for all `M ≥ M₀` (a small constant). Hence `RS(L)` is constant along
+> BEP floor-walk orbits of `L` (principle 7), and the subword complexity `p(n)` is piecewise linear on dyadic
+> blocks, with a closed form computed from finitely many base values.
+
+Why: factors of length ≥ 4 know the parity of their start (odd positions carry the constant `α`); an even-start
+factor of length `2M` decodes, through `σ⁻¹` on the even positions, to a factor of length `M`, an odd-start factor
+of length `2M+1` likewise, and the other parity classes have a forced next letter `α`, so they are never right
+special. Marked letters add a left partial letter and a right observation, which splits `RS` into four refined
+counts with the same halving behaviour.
+
+Status, stated precisely:
+
+- **Proved in Lean** for the block word of A400826 (the marked word `c(j) = (v₂(j) mod 2, [j power of 2])`, four
+  refined counts), as part of the complete A401524 proof in
+  [`Applications/A401524.lean`](Applications/A401524.lean).
+- **Verified numerically** (factors up to length 40 over 2^18 letters) for the period-doubling word (recovering its
+  known complexity, OEIS A275202), for σ a 3-cycle or a 4-cycle, for σ a transposition, and for other choices of
+  `α`. A general Lean proof for arbitrary σ follows the same four halving bijections and is future work.
+
+## Applications
+
+- [`Applications/A401524.lean`](Applications/A401524.lean): complete proof of the closed formula for **OEIS
+  A401524**: `a(1..3) = 3, 7, 11`, and for `n = 2^m + q` (`m ≥ 2`, `q < 2^m`): `a(n) = 2^(m+2)` if `q = 0`,
+  `2^(m+2) + 5q + 1` if `q < 2^(m-1)`, `5·2^m + 3q - 1` otherwise. Standalone (`import Mathlib`), no `sorry`,
+  axioms `propext`, `Classical.choice`, `Quot.sound` only. (lefttosolve.com merged a different statement for this
+  problem, so the proof is published here.)
+
 ## Where the principles were used
 
 - **OEIS A401524** (subword complexity of A400826): complete Lean proof of the closed formula. The block

@@ -222,4 +222,122 @@ theorem halving_recursion (F : ℕ → ℕ) (heven : ∀ M, 2 ≤ M → F (2 * M
     · rw [show 2 ^ (m + 1) + q = 2 * (2 ^ m + q / 2) + 1 by omega, hodd _ hM, this]
       split_ifs <;> first | rfl | omega
 
+/-! ## 6. Carry freezing: base 3 stores what binary carries
+
+`E n` reads the binary digits of `n` in base 3 (baseNJumper's `expand 3 2`), and `R n` reads base 3
+digits in base 2 (baseNJumper's `reinterpret 3 2`). A base 3 sum of two `E`-images never carries:
+a column holding two 1 bits becomes the digit 2 instead of carrying. `R` then performs the carries. -/
+
+/-- Binary digits read in base 3. -/
+def E : ℕ → ℕ
+  | 0 => 0
+  | n + 1 => (n + 1) % 2 + 3 * E ((n + 1) / 2)
+decreasing_by omega
+
+/-- Base 3 digits read in base 2. -/
+def R : ℕ → ℕ
+  | 0 => 0
+  | n + 1 => (n + 1) % 3 + 2 * R ((n + 1) / 3)
+decreasing_by omega
+
+theorem E_digit (m : ℕ) {x : ℕ} (hx : x < 2) : E (2 * m + x) = x + 3 * E m := by
+  rcases Nat.eq_zero_or_pos (2 * m + x) with h | h
+  · have hm : m = 0 := by omega
+    have hx0 : x = 0 := by omega
+    subst hm hx0; simp [E]
+  · obtain ⟨k, hk⟩ : ∃ k, 2 * m + x = k + 1 := ⟨2 * m + x - 1, by omega⟩
+    rw [hk, E, ← hk, show (2 * m + x) % 2 = x by omega, show (2 * m + x) / 2 = m by omega]
+
+theorem R_digit (q : ℕ) {r : ℕ} (hr : r < 3) : R (3 * q + r) = r + 2 * R q := by
+  rcases Nat.eq_zero_or_pos (3 * q + r) with h | h
+  · have hq : q = 0 := by omega
+    have hr0 : r = 0 := by omega
+    subst hq hr0; simp [R]
+  · obtain ⟨k, hk⟩ : ∃ k, 3 * q + r = k + 1 := ⟨3 * q + r - 1, by omega⟩
+    rw [hk, R, ← hk, show (3 * q + r) % 3 = r by omega, show (3 * q + r) / 3 = q by omega]
+
+/-- **Carry freezing**: the base 3 sum of two binary images splits into the image of the
+carry-free sum (xor) plus twice the image of the carries (and), with no base 3 carry at all. -/
+theorem E_add : ∀ a b : ℕ, E a + E b = E (a ^^^ b) + 2 * E (a &&& b) := by
+  intro a
+  induction a using Nat.binaryRec with
+  | zero => intro b; simp [E]
+  | bit x m ih =>
+    intro b
+    induction b using Nat.binaryRec with
+    | zero => simp [E]
+    | bit y n _ =>
+      rw [Nat.xor_bit, Nat.land_bit, Nat.bit_val, Nat.bit_val, Nat.bit_val, Nat.bit_val]
+      have := ih n
+      cases x <;> cases y <;>
+        simp only [Bool.toNat_false, Bool.toNat_true, Bool.bne_false, Bool.bne_true, Bool.not_false,
+          Bool.not_true, Bool.and_false, Bool.and_true, Bool.false_bne, Bool.true_bne] <;>
+        rw [E_digit _ (by norm_num), E_digit _ (by norm_num), E_digit _ (by norm_num),
+          E_digit _ (by norm_num)] <;> omega
+
+/-- **Carry resolution**: reading the frozen base 3 sum back in base 2 performs the carries. -/
+theorem R_E_add : ∀ a b : ℕ, R (E a + E b) = a + b := by
+  intro a
+  induction a using Nat.binaryRec with
+  | zero =>
+    intro b
+    induction b using Nat.binaryRec with
+    | zero => simp [E, R]
+    | bit y n ih =>
+      rw [Nat.bit_val]
+      simp only [E] at ih
+      rw [E_digit _ (by cases y <;> simp)]
+      simp only [E, zero_add] at ih ⊢
+      rw [show y.toNat + 3 * E n = 3 * E n + y.toNat by ring, R_digit _ (by cases y <;> simp), ih]
+      ring
+  | bit x m ih =>
+    intro b
+    induction b using Nat.binaryRec with
+    | zero =>
+      have := ih 0
+      simp only [E, add_zero] at this ⊢
+      rw [Nat.bit_val, E_digit _ (by cases x <;> simp),
+        show x.toNat + 3 * E m = 3 * E m + x.toNat by ring, R_digit _ (by cases x <;> simp), this]
+      ring
+    | bit y n _ =>
+      rw [Nat.bit_val, Nat.bit_val, E_digit _ (by cases x <;> simp), E_digit _ (by cases y <;> simp),
+        show x.toNat + 3 * E m + (y.toNat + 3 * E n) = 3 * (E m + E n) + (x.toNat + y.toNat) by ring,
+        R_digit _ (by cases x <;> cases y <;> simp), ih n]
+      ring
+
+/-- Reading back an image recovers the number: `R ∘ E = id`. -/
+theorem R_E (a : ℕ) : R (E a) = a := by
+  have := R_E_add a 0
+  simpa [E] using this
+
+/-- **The orbital in the frozen world**: `4 E(x) = E(D x) + 2 E(x and 2x)`. In base 3 the
+orbital step is multiplication by 4 with its carries frozen into digit 2s. -/
+theorem E_orbital (x : ℕ) : 4 * E x = E (orbital x) + 2 * E (x &&& (2 * x)) := by
+  have h2 : E (2 * x) = 3 * E x := by simpa using E_digit x (x := 0) (by norm_num)
+  have := E_add x (2 * x)
+  unfold orbital; omega
+
+/-! ## 7. The halving principle from any base -/
+
+/-- **Halving principle, general base**: if a function is invariant under the floor walk on its
+argument from `M₀` on, then it only depends on the floor-walk ancestor of its argument that lies
+at or above `M₀`. -/
+theorem halving_from (F : ℕ → ℕ) (M₀ : ℕ) (hM : 1 ≤ M₀)
+    (h : ∀ M, M₀ ≤ M → F (2 * M) = F M ∧ F (2 * M + 1) = F M) :
+    ∀ k L : ℕ, M₀ ≤ L / 2 ^ k → F L = F (L / 2 ^ k) := by
+  intro k
+  induction k with
+  | zero => intro L _; simp
+  | succ k ih =>
+    intro L hL
+    have e : L / 2 ^ (k + 1) = L / 2 ^ k / 2 := by
+      rw [pow_succ, Nat.div_div_eq_div_mul]
+    rw [e] at hL ⊢
+    have hy : M₀ ≤ L / 2 ^ k := by omega
+    rw [ih L hy]
+    set y := L / 2 ^ k
+    rcases Nat.mod_two_eq_zero_or_one y with hp | hp
+    · rw [show y = 2 * (y / 2) by omega]; rw [(h _ hL).1]; congr 1; omega
+    · rw [show y = 2 * (y / 2) + 1 by omega]; rw [(h _ hL).2]; congr 1; omega
+
 end BBJumps
