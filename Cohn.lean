@@ -275,4 +275,254 @@ theorem cohn {b p : ℕ} (hb : 3 ≤ b) (hp : p.Prime) (hbp : b ≤ p) : Irreduc
   have : (digitPoly b p).eval (b : ℤ) ≤ b - 1 := by rw [e, eval_C]; exact dig.le 0
   omega
 
+/-! ## Base 2 (Brillhart–Filaseta–Odlyzko)
+
+For digits `0, 1` the roots can lie near `2`, so instead every root has `Re α < 3/2`, which is
+`|2 - α| > |1 - α|`; then `|g(2)| > |g(1)| ≥ 1` for every nonconstant factor `g`. -/
+
+/-- The top three terms: `|z² + a z + c| ≥ (17/18) |z|²` for `a ≥ 0`, `0 ≤ c ≤ 1`, `Re z ≥ 3/2`. -/
+lemma quad (a c : ℝ) (z : ℂ) (ha : 0 ≤ a) (hc0 : 0 ≤ c) (hc1 : c ≤ 1) (hz : 3 / 2 ≤ z.re) :
+    17 / 18 * ‖z‖ ^ 2 ≤ ‖z ^ 2 + (a : ℂ) * z + (c : ℂ)‖ := by
+  set P := z ^ 2 + (a : ℂ) * z + (c : ℂ)
+  have hre : (P * (starRingEnd ℂ z) ^ 2).re =
+      (z.re ^ 2 + z.im ^ 2) ^ 2 + a * (z.re ^ 2 + z.im ^ 2) * z.re + c * (z.re ^ 2 - z.im ^ 2) := by
+    simp only [P, pow_two, Complex.mul_re, Complex.mul_im, Complex.add_re, Complex.add_im,
+      Complex.conj_re, Complex.conj_im, Complex.ofReal_re, Complex.ofReal_im]
+    ring
+  have hle : (P * (starRingEnd ℂ z) ^ 2).re ≤ ‖P‖ * ‖z‖ ^ 2 := by
+    have := Complex.re_le_norm (P * (starRingEnd ℂ z) ^ 2)
+    rwa [norm_mul, norm_pow, Complex.norm_conj] at this
+  have hN : ‖z‖ ^ 2 = z.re ^ 2 + z.im ^ 2 := by
+    rw [Complex.sq_norm, Complex.normSq_apply]; ring
+  rw [hre, hN] at hle
+  rw [hN]
+  set x := z.re
+  set y := z.im
+  have key : 0 ≤ (x ^ 2 + y ^ 2) ^ 2 / 18 + a * (x ^ 2 + y ^ 2) * x + c * (x ^ 2 - y ^ 2) := by
+    have h1 : 0 ≤ a * (x ^ 2 + y ^ 2) * x :=
+      mul_nonneg (mul_nonneg ha (by positivity)) (by linarith)
+    rcases le_total 0 (x ^ 2 - y ^ 2) with h | h
+    · nlinarith [mul_nonneg hc0 h, sq_nonneg (x ^ 2 + y ^ 2)]
+    · have h2 : x ^ 2 - y ^ 2 ≤ c * (x ^ 2 - y ^ 2) := by nlinarith
+      nlinarith [sq_nonneg (x ^ 2 + y ^ 2 - 9)]
+  have Npos : 0 < x ^ 2 + y ^ 2 := by nlinarith
+  by_contra hcon
+  push_neg at hcon
+  nlinarith [mul_lt_mul_of_pos_right hcon Npos]
+
+/-- **Root bound in base 2**: a `0/1` polynomial of degree `m + 2` with leading coefficient `1` has no
+root with `Re z ≥ 3/2`. -/
+lemma two_sum_ne_zero (c : ℕ → ℤ) (m : ℕ) (z : ℂ) (hc : ∀ i, 0 ≤ c i ∧ c i ≤ 1)
+    (htop : c (m + 2) = 1) (hz : 3 / 2 ≤ z.re) :
+    ∑ i ∈ range (m + 3), (c i : ℂ) * z ^ i ≠ 0 := by
+  have hr : 3 / 2 ≤ ‖z‖ := hz.trans (Complex.re_le_norm z)
+  set r := ‖z‖
+  rw [sum_range_succ, sum_range_succ, sum_range_succ]
+  set T := ∑ i ∈ range m, (c i : ℂ) * z ^ i
+  have top : 17 / 18 * r ^ (m + 2) ≤
+      ‖(c m : ℂ) * z ^ m + (c (m + 1) : ℂ) * z ^ (m + 1) + (c (m + 2) : ℂ) * z ^ (m + 2)‖ := by
+    have e : (c m : ℂ) * z ^ m + (c (m + 1) : ℂ) * z ^ (m + 1) + (c (m + 2) : ℂ) * z ^ (m + 2)
+        = z ^ m * (z ^ 2 + ((c (m + 1) : ℝ) : ℂ) * z + ((c m : ℝ) : ℂ)) := by
+      rw [htop]; push_cast; ring
+    rw [e, norm_mul, norm_pow]
+    have q := quad (c (m + 1)) (c m) z (by exact_mod_cast (hc _).1) (by exact_mod_cast (hc _).1)
+      (by exact_mod_cast (hc _).2) hz
+    calc 17 / 18 * r ^ (m + 2) = r ^ m * (17 / 18 * r ^ 2) := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left q (pow_nonneg (norm_nonneg _) _)
+  have tail : ‖T‖ ≤ ∑ i ∈ range m, r ^ i := by
+    refine (norm_sum_le _ _).trans (sum_le_sum fun i _ => ?_)
+    rw [norm_mul, norm_pow, Complex.norm_intCast, abs_of_nonneg (by exact_mod_cast (hc i).1)]
+    have : ((c i : ℤ) : ℝ) ≤ 1 := by exact_mod_cast (hc i).2
+    nlinarith [pow_nonneg (norm_nonneg z) i]
+  have geom := geom_sum_mul r m
+  have k : 18 ≤ 17 * r ^ 2 * (r - 1) := by nlinarith
+  have pm : 0 < r ^ m := pow_pos (by linarith) m
+  have small : ‖T‖ < 17 / 18 * r ^ (m + 2) := by
+    have h3 : (∑ i ∈ range m, r ^ i) * (r - 1) < 17 / 18 * r ^ (m + 2) * (r - 1) := by
+      rw [geom, show r ^ (m + 2) = r ^ m * r ^ 2 by ring]
+      nlinarith [mul_le_mul_of_nonneg_left k pm.le]
+    have := lt_of_mul_lt_mul_right h3 (by linarith : (0 : ℝ) ≤ r - 1)
+    linarith
+  intro h
+  have : (c m : ℂ) * z ^ m + (c (m + 1) : ℂ) * z ^ (m + 1) + (c (m + 2) : ℂ) * z ^ (m + 2) = -T := by
+    linear_combination h
+  rw [this, norm_neg] at top
+  linarith
+
+lemma lc_eq_one {f : ℤ[X]} (hf : Digits f 2) (hf0 : f ≠ 0) : f.leadingCoeff = 1 := by
+  have h1 := hf.nonneg f.natDegree
+  have h2 := hf.le f.natDegree
+  have h3 : f.leadingCoeff ≠ 0 := mt leadingCoeff_eq_zero.mp hf0
+  unfold leadingCoeff at *
+  push_cast at h2
+  omega
+
+/-- Every root of a `0/1` polynomial has real part below `3/2`. -/
+lemma re_lt_of_root {f : ℤ[X]} (hf : Digits f 2) (hd : 1 ≤ f.natDegree) (α : ℂ)
+    (hα : aeval α f = 0) : α.re < 3 / 2 := by
+  have hf0 : f ≠ 0 := by rintro rfl; simp at hd
+  have lc := lc_eq_one hf hf0
+  unfold leadingCoeff at lc
+  by_contra hre
+  push_neg at hre
+  rw [aeval_eq_sum_range] at hα
+  simp only [zsmul_eq_mul] at hα
+  rcases Nat.lt_or_ge f.natDegree 2 with h1 | h2
+  · have e : f.natDegree = 1 := by omega
+    rw [e] at hα lc
+    simp only [sum_range_succ, sum_range_zero, zero_add, pow_zero, mul_one, pow_one, lc,
+      Int.cast_one, one_mul] at hα
+    have := congrArg Complex.re hα
+    simp only [Complex.add_re, Complex.intCast_re, Complex.zero_re] at this
+    have : (0 : ℝ) ≤ f.coeff 0 := by exact_mod_cast hf.nonneg 0
+    linarith
+  · obtain ⟨m, hm⟩ : ∃ m, f.natDegree = m + 2 := ⟨f.natDegree - 2, by omega⟩
+    rw [hm] at hα lc
+    exact two_sum_ne_zero f.coeff m α
+      (fun i => ⟨hf.nonneg i, by have := hf.le i; push_cast at this; exact this⟩) lc hre hα
+
+lemma prod_lt (s : Multiset ℂ) (u v : ℂ → ℝ) (h : ∀ α ∈ s, 0 ≤ u α ∧ u α < v α) :
+    (s.map u).prod ≤ (s.map v).prod ∧ 0 ≤ (s.map u).prod ∧ 0 < (s.map v).prod ∧
+      (s ≠ 0 → (s.map u).prod < (s.map v).prod) := by
+  induction s using Multiset.induction_on with
+  | empty => simp
+  | cons a s ih =>
+    obtain ⟨l, n, pv, -⟩ := ih (fun x hx => h x (Multiset.mem_cons_of_mem hx))
+    obtain ⟨ua, uv⟩ := h a (Multiset.mem_cons_self a s)
+    simp only [Multiset.map_cons, Multiset.prod_cons]
+    refine ⟨by nlinarith, by positivity, by nlinarith, fun _ => by nlinarith⟩
+
+lemma one_le_eval_one {f : ℤ[X]} (hf : Digits f 2) (hf0 : f ≠ 0) : 1 ≤ f.eval 1 := by
+  have lc := lc_eq_one hf hf0
+  unfold leadingCoeff at lc
+  rw [eval_eq_sum_range]
+  have := single_le_sum (f := fun i => f.coeff i * (1 : ℤ) ^ i)
+    (fun i _ => by simpa using hf.nonneg i) (self_mem_range_succ f.natDegree)
+  beta_reduce at this
+  rw [lc, one_pow, mul_one] at this
+  exact this
+
+/-- A nonconstant factor `g` of a `0/1` polynomial has `|g(2)| > 1`. -/
+lemma factor_eval_two {f g : ℤ[X]} (hf : Digits f 2) (hd : 1 ≤ f.natDegree)
+    (hg : g ∣ f) (hgd : 1 ≤ g.natDegree) : 1 < (g.eval 2).natAbs := by
+  have hf0 : f ≠ 0 := by rintro rfl; simp at hd
+  obtain ⟨h, rfl⟩ := hg
+  set G := g.map (Int.castRingHom ℂ)
+  have inj : Function.Injective (Int.castRingHom ℂ) := (Int.castRingHom ℂ).injective_int
+  have hGd : G.natDegree = g.natDegree := natDegree_map_eq_of_injective inj g
+  have hG0 : G ≠ 0 := by intro h0; rw [h0] at hGd; simp at hGd; omega
+  have fact := C_leadingCoeff_mul_prod_multiset_X_sub_C (p := G) IsAlgClosed.card_roots_eq_natDegree
+  have ev (k : ℤ) : ((g.eval k : ℤ) : ℂ) = G.eval (k : ℂ) := by
+    simp only [G, eval_map]
+    rw [show ((k : ℂ)) = Int.castRingHom ℂ k by simp, eval₂_hom]
+    rfl
+  have near : ∀ α ∈ G.roots, 0 ≤ ‖(1 : ℂ) - α‖ ∧ ‖(1 : ℂ) - α‖ < ‖(2 : ℂ) - α‖ := by
+    intro α hα
+    have hr : α.re < 3 / 2 := by
+      apply re_lt_of_root hf hd
+      have : G.eval α = 0 := (mem_roots hG0).mp hα
+      rw [map_mul, aeval_def, eval₂_eq_eval_map, show (algebraMap ℤ ℂ) = Int.castRingHom ℂ from rfl]
+      change G.eval α * _ = 0
+      rw [this, zero_mul]
+    refine ⟨norm_nonneg _, ?_⟩
+    have sq : ‖(1 : ℂ) - α‖ ^ 2 < ‖(2 : ℂ) - α‖ ^ 2 := by
+      rw [Complex.sq_norm, Complex.sq_norm, Complex.normSq_apply, Complex.normSq_apply]
+      simp only [Complex.sub_re, Complex.sub_im, Complex.one_re, Complex.one_im]
+      norm_num
+      nlinarith
+    nlinarith [norm_nonneg ((1 : ℂ) - α), norm_nonneg ((2 : ℂ) - α)]
+  have eval_at (w : ℂ) : ‖G.eval w‖ = ‖G.leadingCoeff‖ * (G.roots.map fun α => ‖w - α‖).prod := by
+    conv_lhs => rw [← fact]
+    rw [eval_mul, eval_C, eval_multiset_prod, Multiset.map_map, norm_mul, norm_prod, Multiset.map_map]
+    congr 2
+    apply Multiset.map_congr rfl
+    intro α _
+    simp
+  have hne : G.roots ≠ 0 := by
+    intro h0
+    have := IsAlgClosed.card_roots_eq_natDegree (p := G)
+    rw [h0] at this; simp at this; omega
+  have hg0 : g.leadingCoeff ≠ 0 := by
+    intro h0; rw [leadingCoeff_eq_zero] at h0; subst h0; simp at hgd
+  have lcpos : 0 < ‖G.leadingCoeff‖ := by
+    have : G.leadingCoeff = ((g.leadingCoeff : ℤ) : ℂ) := by
+      simp only [G, leadingCoeff_map_of_injective inj]; rfl
+    rw [this, Complex.norm_intCast]
+    exact_mod_cast abs_pos.mpr hg0
+  obtain ⟨-, -, -, strict⟩ := prod_lt G.roots _ _ near
+  have g1 : g.eval 1 ≠ 0 := by
+    intro h0
+    have := one_le_eval_one hf hf0
+    rw [eval_mul, h0, zero_mul] at this
+    omega
+  have one_le : (1 : ℝ) ≤ ‖G.eval (1 : ℂ)‖ := by
+    have := ev 1
+    push_cast at this
+    rw [← this, Complex.norm_intCast]
+    exact_mod_cast Int.one_le_abs g1
+  have big : 1 < ‖G.eval (2 : ℂ)‖ := by
+    rw [eval_at] at one_le ⊢
+    nlinarith [strict hne]
+  have := ev 2
+  push_cast at this
+  rw [← this, Complex.norm_intCast] at big
+  have : (1 : ℤ) < |g.eval 2| := by exact_mod_cast big
+  rw [Int.abs_eq_natAbs] at this
+  exact_mod_cast this
+
+/-- **Cohn's criterion in base 2, polynomial form** (Brillhart–Filaseta–Odlyzko): a `0/1`
+polynomial whose value at `2` is prime is irreducible. -/
+theorem irreducible_of_eval_prime_two {f : ℤ[X]} {p : ℕ} (hf : Digits f 2) (hp : p.Prime)
+    (he : f.eval 2 = p) : Irreducible f := by
+  have hd : 1 ≤ f.natDegree := by
+    by_contra h0
+    push_neg at h0
+    have e := eq_C_of_natDegree_eq_zero (Nat.lt_one_iff.mp h0)
+    have h1 : f.eval 2 ≤ 1 := by
+      rw [e, eval_C]; have := hf.le 0; push_cast at this; exact this
+    have := hp.two_le
+    omega
+  have hf0 : f ≠ 0 := by rintro rfl; simp at hd
+  have lc := lc_eq_one hf hf0
+  have const {g h : ℤ[X]} (fac : f = g * h) (hg : g.natDegree = 0) : IsUnit g := by
+    rw [eq_C_of_natDegree_eq_zero hg] at fac ⊢
+    apply isUnit_C.mpr
+    apply isUnit_of_dvd_one
+    refine ⟨h.coeff f.natDegree, ?_⟩
+    rw [← lc]; unfold leadingCoeff; rw [fac, coeff_C_mul]
+  refine ⟨fun hu => ?_, fun g h fac => ?_⟩
+  · have := natDegree_eq_zero_of_isUnit hu; omega
+  · by_cases hg : g.natDegree = 0
+    · exact Or.inl (const fac hg)
+    by_cases hh : h.natDegree = 0
+    · exact Or.inr (const (fac.trans (mul_comm g h)) hh)
+    exfalso
+    have g1 := factor_eval_two hf hd ⟨h, fac⟩ (by omega)
+    have h1 := factor_eval_two hf hd ⟨g, fac.trans (mul_comm g h)⟩ (by omega)
+    have prod : (g.eval 2).natAbs * (h.eval 2).natAbs = p := by
+      rw [← Int.natAbs_mul, ← eval_mul, ← fac, he, Int.natAbs_natCast]
+    rw [← prod] at hp
+    rcases Nat.prime_mul_iff.mp hp with ⟨-, e⟩ | ⟨-, e⟩ <;> omega
+
+/-- **Cohn's criterion in base 2**: the binary digit polynomial of a prime is irreducible. -/
+theorem cohn_two {p : ℕ} (hp : p.Prime) : Irreducible (digitPoly 2 p) := by
+  have dig : Digits (digitPoly 2 p) 2 := by
+    have := coeff_ofDigits 1 (Nat.digits 2 p)
+      (fun d hd => Nat.le_sub_one_of_lt (Nat.digits_lt_base (by omega) hd))
+    exact ⟨fun i => (this i).1, fun i => by
+      have := (this i).2; unfold digitPoly; push_cast at this ⊢; linarith⟩
+  have he : (digitPoly 2 p).eval 2 = p := by
+    have := digitPoly_eval 2 2 p
+    rw [Nat.ofDigits_digits] at this
+    exact_mod_cast this
+  exact irreducible_of_eval_prime_two dig hp he
+
+/-- **Cohn's criterion, every base**: for `b ≥ 2` and a prime `p ≥ b`, the base-`b` digit
+polynomial of `p` is irreducible over `ℤ`. -/
+theorem cohn_all {b p : ℕ} (hb : 2 ≤ b) (hp : p.Prime) (hbp : b ≤ p) :
+    Irreducible (digitPoly b p) := by
+  rcases Nat.eq_or_lt_of_le hb with rfl | h3
+  · exact cohn_two hp
+  · exact cohn (by omega) hp hbp
+
 end BBJumps.Cohn

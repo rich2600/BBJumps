@@ -156,11 +156,11 @@ the ceil-heavy family.
 ```
 digitPoly b n := ∑ dᵢ Xⁱ          where n = ∑ dᵢ bⁱ (base-b digits)
 (digitPoly b n).eval N = reinterpret b N n                       (digitPoly_eval)
-3 ≤ b, p prime, b ≤ p  →  Irreducible (digitPoly b p) in ℤ[X]     (cohn)
+2 ≤ b, p prime, b ≤ p  →  Irreducible (digitPoly b p) in ℤ[X]     (cohn_all)
 ```
 
 A baseNJumper jump is evaluation of the digit polynomial, and **a prime's digit polynomial
-is irreducible** in every base `b ≥ 3`. So the jump images of a prime, `reinterpret b N p`, are all values
+is irreducible** in every base `b ≥ 2`. So the jump images of a prime, `reinterpret b N p`, are all values
 of one irreducible polynomial. This is A. Cohn's criterion (Pólya–Szegő), proved here along the lines
 of M. Ram Murty, *Prime numbers and irreducible polynomials* (Amer. Math. Monthly 109, 2002):
 
@@ -171,7 +171,11 @@ of M. Ram Murty, *Prime numbers and irreducible polynomials* (Amer. Math. Monthl
 3. `p = g(b) h(b)` is prime, so one factor is constant; it divides the leading digit `< p`, so it is `±1`.
 
 The general form `irreducible_of_eval_prime` only needs coefficients in `[0, b-1]`, not actual digits.
-Base 2 (Brillhart–Filaseta–Odlyzko) needs a finer root bound and is not done yet.
+**Base 2** (Brillhart–Filaseta–Odlyzko, `cohn_two`): with digits `0, 1` the roots may lie near `2`, so step 1
+becomes `Re α < 3/2` (`two_sum_ne_zero`). For `Re z ≥ 3/2`, `|z² + az + c| ≥ (17/18)|z|²` comes from
+`N²/18 + x² - y² = (N - 9)²/18 + 2x² - 9/2 ≥ 0` with `N = |z|²`, and `17 r² (r - 1) ≥ 18` controls the tail.
+Then `|2 - α| > |1 - α|` for every root, so `|g(2)| > |g(1)| ≥ 1` (here `g(1)` divides `f(1)`, the count of
+ones, which is not zero).
 As far as we know, Cohn's criterion is not in Mathlib (checked against the Mathlib pinned in `lean-toolchain`).
 
 ## The Toeplitz complexity theorem (BEP form)
