@@ -178,6 +178,59 @@ Then `|2 - α| > |1 - α|` for every root, so `|g(2)| > |g(1)| ≥ 1` (here `g(1
 ones, which is not zero).
 As far as we know, Cohn's criterion is not in Mathlib (checked against the Mathlib pinned in `lean-toolchain`).
 
+### 10. Collatz-type maps: the lift, the mirror, and why class certificates are sign-blind (`Collatz.lean`)
+
+For an odd constant `c` let `T_c(n) = n/2` for even `n` and `(3n + c)/2` for odd `n`. `c = 1` is the Collatz
+shortcut map, whose odd step is `n + ⌈n/2⌉` (the BEP ceil step); `c = -1` is the `3n - 1` map, whose odd step is
+`n + ⌊n/2⌋` (the BEP floor step).
+
+```
+T_c^k (2^k q + r) = 3^(odd steps of r) · q + T_c^k (r)        for every odd c     (lift)
+parity of T_c^j (2^k q + r) = parity of T_c^j (r)             for j < k           (parity_local)
+T_c^(k+1) (2n) = T_c^k (n)                                                        (dyadic_edge)
+T_(-c) (-n) = -T_c (n)                                                            (mirror)
+3n - 1 has the cycle 5 → 7 → 10 → 5; the orbits of 2 and 5 never meet             (floor_cycle, two_five_never_meet)
+```
+
+`lift` is principle 4 (locality) for Collatz-type maps: on a residue class mod `2^k` the first `k` steps are one
+affine map. `dyadic_edge` is the halving step of principles 5 and 7. These are the two tools behind every
+partial result recorded in the lefttosolve.com notes on the Collatz family (2-adic class certificates, and
+stopping-time counts along the edges `k → 2k, 2k+1`).
+
+**What the notes add, and it is a limit.** `lift`, `parity_local` and `dyadic_edge` are proved here for every odd
+`c`, so anything assembled from them alone holds for `3n + 1` and for `3n - 1`. The `3n - 1` map has a second
+cycle (`floor_not_all_reach_one`), and by `mirror` so does `3n + 1` on the negative integers
+(`collatz_neg_five`). Therefore no argument built only from class certificates and halving can prove the
+Collatz conjecture: it would prove a false statement about `3n - 1`. The sign enters only through small cases.
+
+Measured, not Lean (all classes mod `2^18`, independent code):
+
+- the depth-18 "same affine endpoint" class certificates number 145,517 of 262,144 for `3n + 1`, matching the
+  count in the site's notes, and the certified classes for `3n - 1` are exactly their negatives;
+- the "collision or transfer" sieve certifies 159,712 classes for both maps, again exact mirrors: 0 of 262,144
+  mirror pairs get different verdicts, so not even its size conditions see the sign;
+- under `3n - 1` the pair statement "`v` meets `3v - 1`" fails for 74,600 of the first 262,143 values, the first
+  being `v = 2`.
+
+The same notes record residue-class coverings and bounded-depth searches as dead ends for the `4/3`-ceiling map
+(OEIS A083514), the `5x + 1` map (A370394) and Antihydra (`n ↦ ⌊3n/2⌋`, the floor step applied every time).
+The mirror explains why for the first; the others fail for the same reason in different clothes.
+
+### 11. Carry freezing in any base (`CarryFreezing.lean`)
+
+Principle 6 is not special to base 3. With `E_d` = "binary digits read in base `d`":
+
+```
+E_d(a) + E_d(b) = E_d(a xor b) + 2 E_d(a and b)                         for every d    (Ed_add)
+E_d(a) + E_d(b) + E_d(c) = E_d(a xor b xor c) + 2 (E_d((a xor b) and c) + E_d(a and b))    (Ed_add_three)
+a and b = 0  ⟹  E_d(a) + E_d(b) = E_d(a xor b)                                         (Ed_disjoint)
+E_2(n) = n                                                                             (Ed_two)
+```
+
+The identity holds for every `d`; it is an addition with no carry once the column sums fit in a digit (`d ≥ 3`
+for two summands, `d ≥ 4` for three). In base 2 nothing is frozen and the law is the ordinary binary carry law
+of principle 2.
+
 ## The Toeplitz complexity theorem (BEP form)
 
 Call `c` a **σ-Toeplitz word** if `c(2k+1) = α` for `k ≥ 1` and `c(2k) = σ(c(k))` for a permutation `σ` of a finite
@@ -223,6 +276,14 @@ Status, stated precisely:
 
 ## Limits
 
+- **Sign-blindness.** The 2-adic lift, locality and halving hold for `3n + 1` and `3n - 1` alike (`Collatz.lean`),
+  and `3n - 1` has extra cycles. Nothing built from those principles alone can settle a Collatz-type conjecture.
+- **Measured and found structureless** (no proof either way): the parity of `⌊(3/2)^n⌋` (Erdős 349) is bit `n` of
+  `3^n`, i.e. the carry-free bit 1 flipped by the carry into position `n`. For `n ≤ 60,000` that carry is 1 in
+  49.8% of cases, is unrelated to its value at `⌊n/2⌋` (agreement 50.4% and 50.1%) and to `v₂(n)`, and every
+  block of length up to 12 occurs. Halving and locality have nothing to grip there.
+- Carry freezing adds numbers written in the **same** base. Problems that add one digit-restricted number from
+  each of several bases (Erdős 124) are outside it.
 - The framework gives no handle on single-orbit digit problems (powers of 2 in base 3, Erdős 406, Graham's
   `C(2n, n)` coprime to 105). It states them cleanly; it does not prove them.
 - It has no bearing on geometric or analytic problems such as Erdős 827, Erdős 402, or Poincaré.
@@ -232,6 +293,8 @@ Status, stated precisely:
 ## How it was checked
 
 - One file, [`BBJumps.lean`](BBJumps.lean), `import Mathlib` only, no string literals, no `#` commands.
+- [`Collatz.lean`](Collatz.lean) and [`CarryFreezing.lean`](CarryFreezing.lean): standalone files, `import Mathlib` only,
+  compiled the same way; `#print axioms` reports a subset of `propext`, `Classical.choice`, `Quot.sound`.
 - Compiled with Lean `v4.33.1` against Mathlib revision `0df444a360eaa60ab8c11dca51a86af692955474` (the revision
   pinned by google-deepmind/formal-conjectures at `9097e2f90e66`, used by lefttosolve.com).
 - No `sorry`. `#print axioms` for the main theorems reports only `propext`, `Classical.choice`, `Quot.sound`.
