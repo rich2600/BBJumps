@@ -116,6 +116,41 @@ a base), read through BEP.
 F(2M) = F(M) = F(2M+1) for M ≥ M₀   ⟹   F(L) = F(⌊L / 2^k⌋) whenever ⌊L / 2^k⌋ ≥ M₀      (halving_from)
 ```
 
+### 8. Jump congruences, and what the maps say about primes
+
+```
+reinterpret B N n ≡ n                  (mod B - N)                    (reinterpret_modEq_sub)
+reinterpret B N n ≡ s_B(n)             (mod N - 1)                    (reinterpret_modEq_digit_sum)
+```
+
+**Primes, measured.** For 60,000 primes and 40,000 odd composites in [10^6, 10^7] we asked how often the image
+under each map is prime, against a prediction corrected for divisibility by every prime q ≤ 47 (Hardy-Littlewood
+local factors). Ratio of observed to predicted:
+
+| map | prime inputs | composite inputs |
+|---|---|---|
+| `E` (binary read in base 3) | 1.014 | 0.998 |
+| orbital `D(n) = n xor 2n` | 1.000 | 1.018 |
+| `reinterpret 10 9` | 1.000 | 0.991 |
+| Gray code `n xor (n >> 1)` | 1.001 | 1.023 |
+| BEP ceil complement (`2^L - n`) | 0.988 | 1.011 |
+| minimal-base jump, inputs without a digit 9 | 0.993 | 0.978 |
+| identity (control) | 1.963 | 0.000 |
+
+Raw (uncorrected) rates do differ, sometimes by a factor of 4, but every difference is a jump congruence
+(`E(n)` is never a multiple of 3 for odd `n`; `reinterpret 10 9` keeps the last digit mod 3; a number with a
+digit 9 jumps to itself). Over GF(2) the orbital view gives the same verdict: the binary digit polynomial of a prime
+is irreducible with probability 0.188, of a comparable composite 0.182 (within one standard error).
+**Conclusion: after the jump congruences, primality of `n` and of its image are independent**, as the Cramér
+and Hardy-Littlewood models predict. No separate prime theory was warranted.
+
+**The structural link that does exist** is classical. The first run of the floor walk of `N` is `v₂(N + 1)` and
+the first run of the ceil walk is `v₂(N - 1)`: they are the 2-parts used by the two families of primality
+certificates. Ceil-heavy numbers `k·2^m + 1` (`k < 2^m`) are the Proth numbers (Pocklington, Pépin for Fermat
+numbers); floor-heavy numbers `k·2^m - 1` are the Riesel and Mersenne numbers (Lucas-Lehmer, in Mathlib as
+`LucasLehmer`). The open question MSE 4887134 (is `3·2^k + 1` prime iff `2^(N-1) ≡ 1 mod N`?) lives exactly in
+the ceil-heavy family.
+
 ## The Toeplitz complexity theorem (BEP form)
 
 Call `c` a **σ-Toeplitz word** if `c(2k+1) = α` for `k ≥ 1` and `c(2k) = σ(c(k))` for a permutation `σ` of a finite

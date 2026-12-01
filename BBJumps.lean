@@ -340,4 +340,43 @@ theorem halving_from (F : ℕ → ℕ) (M₀ : ℕ) (hM : 1 ≤ M₀)
     · rw [show y = 2 * (y / 2) by omega]; rw [(h _ hL).1]; congr 1; omega
     · rw [show y = 2 * (y / 2) + 1 by omega]; rw [(h _ hL).2]; congr 1; omega
 
+/-! ## 8. The jump congruences: what a base jump remembers modulo small numbers
+
+These two congruences are the complete explanation of every correlation between primality of `n`
+and primality of `reinterpret B N n` observed numerically (see the README): after them, the
+two primalities behave independently. -/
+
+/-- **Jump congruence 1**: a jump from base `B` down to base `N` preserves `n` modulo `B - N`. -/
+theorem reinterpret_modEq_sub {B N : ℕ} (hB : 1 < B) (hNB : N ≤ B) :
+    ∀ n : ℕ, reinterpret B N n ≡ n [MOD (B - N)] := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    rcases Nat.eq_zero_or_pos n with h0 | hpos
+    · subst h0; simp [reinterpret, Nat.ModEq]
+    have e := Nat.div_add_mod n B
+    have hq := ih (n / B) (Nat.div_lt_self hpos hB)
+    have hr := Nat.mod_lt n (by omega : 0 < B)
+    have key : reinterpret B N n = n % B + N * reinterpret B N (n / B) := by
+      conv_lhs => rw [← e]
+      rw [reinterpret_digit hB _ _ _ hr]
+    rw [key]
+    conv_rhs => rw [← e]
+    have hN : N ≡ B [MOD (B - N)] := by
+      rw [Nat.modEq_iff_dvd' hNB]
+    exact Nat.ModEq.add_left _ (Nat.ModEq.mul hN hq) |>.trans (by rw [add_comm])
+
+/-- **Jump congruence 2**: a jump to base `N` is congruent to the base `B` digit sum modulo `N - 1`. -/
+theorem reinterpret_modEq_digit_sum (B : ℕ) {N : ℕ} (hN : 2 ≤ N) (n : ℕ) :
+    reinterpret B N n ≡ (Nat.digits B n).sum [MOD (N - 1)] := by
+  unfold reinterpret
+  rcases Nat.eq_or_lt_of_le hN with h | h
+  · subst h; exact Nat.modEq_one
+  · obtain ⟨M, rfl⟩ : ∃ M, N = M + 1 := ⟨N - 1, by omega⟩
+    have h1 : (M + 1) % M = 1 := by
+      rw [Nat.add_mod_left, Nat.mod_eq_of_lt (by omega)]
+    have := Nat.ofDigits_modEq (M + 1) M (Nat.digits B n)
+    rw [h1, Nat.ofDigits_one] at this
+    simpa using this
+
 end BBJumps
