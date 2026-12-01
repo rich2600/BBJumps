@@ -1,0 +1,225 @@
+import Mathlib
+
+/-!
+# BBJumps: the carry calculus of base jumps and Binary Equation Paths
+
+Copyright 2026 Rich Wagner. Licensed under the Apache License, Version 2.0.
+
+This file unifies three families of maps on natural numbers:
+
+* the **BEP walks**: the floor walk `n ↦ ⌊n/2⌋` and the ceil walk `n ↦ ⌈n/2⌉`
+  (Binary Equation Paths, https://github.com/bepCreator/ndd);
+* the **BEP orbital** step `D x = x xor 2x` (multiplication by `1 + X` over GF(2));
+* the **base jump** `reinterpret B N n` (baseNJumper, https://github.com/rich2600/baseNJumper):
+  read the base `B` digits of `n` in base `N`.
+
+The common thread is the **carry**. The floor walk reads binary digits with no carries; the ceil
+walk is the floor walk conjugated by a shift of one; the orbital step is `3x` with its binary
+carries removed; a base jump is additive exactly when the base `B` addition has no carries; and
+Kummer counts carries with digit sums. Two counting principles used in machine-checked proofs
+(OEIS A401524 and A006946) close the file: BEP locality and the halving (floor-walk) recursion.
+-/
+
+namespace BBJumps
+
+/-! ## 1. Walk-digit duality -/
+
+/-- The BEP floor walk step. -/
+def floorStep (n : ℕ) : ℕ := n / 2
+
+/-- The BEP ceil walk step. -/
+def ceilStep (n : ℕ) : ℕ := (n + 1) / 2
+
+/-- The floor walk strips binary digits: `f^k n = ⌊n / 2^k⌋`. -/
+theorem floor_iter (k n : ℕ) : floorStep^[k] n = n / 2 ^ k := by
+  induction k generalizing n with
+  | zero => simp
+  | succ k ih =>
+    rw [Function.iterate_succ_apply, ih, floorStep, Nat.div_div_eq_div_mul, pow_succ, mul_comm]
+
+/-- The ceil walk is the floor walk conjugated by the shift `n ↦ n - 1`. -/
+theorem ceil_conj {n : ℕ} (hn : 1 ≤ n) : ceilStep n = floorStep (n - 1) + 1 := by
+  simp only [ceilStep, floorStep]; omega
+
+/-- Closed form of the ceil walk: `g^k n = ⌊(n - 1) / 2^k⌋ + 1` for `n ≥ 1`. -/
+theorem ceil_iter (k : ℕ) {n : ℕ} (hn : 1 ≤ n) : ceilStep^[k] n = (n - 1) / 2 ^ k + 1 := by
+  induction k with
+  | zero => simp; omega
+  | succ k ih =>
+    rw [Function.iterate_succ_apply', ih, ceilStep, pow_succ, ← Nat.div_div_eq_div_mul]
+    omega
+
+/-- The floor path of `n` reads the binary digits of `n`. -/
+theorem floor_parity (k n : ℕ) : floorStep^[k] n % 2 = n / 2 ^ k % 2 := by
+  rw [floor_iter]
+
+/-- The ceil path of `n` reads the complemented binary digits of `n - 1`. -/
+theorem ceil_parity (k : ℕ) {n : ℕ} (hn : 1 ≤ n) :
+    ceilStep^[k] n % 2 = 1 - (n - 1) / 2 ^ k % 2 := by
+  rw [ceil_iter k hn]; omega
+
+/-- The floor walk reaches `1` in exactly `⌊log₂ n⌋` steps. -/
+theorem floor_reaches_one {n : ℕ} (hn : 1 ≤ n) : floorStep^[Nat.log 2 n] n = 1 := by
+  rw [floor_iter]
+  have h1 := Nat.pow_log_le_self 2 (by omega : n ≠ 0)
+  have h2 := Nat.lt_pow_succ_log_self (by norm_num : 1 < 2) n
+  rw [pow_succ] at h2
+  have hp : 0 < 2 ^ Nat.log 2 n := by positivity
+  apply le_antisymm
+  · exact Nat.lt_succ_iff.mp ((Nat.div_lt_iff_lt_mul hp).mpr (by omega))
+  · exact (Nat.le_div_iff_mul_le hp).mpr (by omega)
+
+/-- The ceil walk reaches `1` in exactly `⌈log₂ n⌉` steps. -/
+theorem ceil_reaches_one {n : ℕ} (hn : 1 ≤ n) : ceilStep^[Nat.clog 2 n] n = 1 := by
+  rw [ceil_iter _ hn]
+  have h := Nat.le_pow_clog (by norm_num : 1 < 2) n
+  have hp : 0 < 2 ^ Nat.clog 2 n := by positivity
+  have : (n - 1) / 2 ^ Nat.clog 2 n = 0 := Nat.div_eq_of_lt (by omega)
+  omega
+
+/-! ## 2. The orbital carry law -/
+
+/-- The BEP orbital step: `x xor 2x`, multiplication by `1 + X` over GF(2). -/
+def orbital (x : ℕ) : ℕ := x ^^^ (2 * x)
+
+/-- Binary addition splits into a carry-free part and the carries. -/
+theorem add_eq_xor_add_two_mul_and : ∀ a b : ℕ, a + b = (a ^^^ b) + 2 * (a &&& b) := by
+  intro a
+  induction a using Nat.binaryRec with
+  | zero => intro b; simp
+  | bit x m ih =>
+    intro b
+    induction b using Nat.binaryRec with
+    | zero => simp
+    | bit y n _ =>
+      rw [Nat.xor_bit, Nat.land_bit, Nat.bit_val, Nat.bit_val, Nat.bit_val, Nat.bit_val]
+      have := ih n
+      cases x <;> cases y <;> simp <;> omega
+
+/-- **Orbital carry law**: `3x` is the orbital step plus twice the carries of `x + 2x`. -/
+theorem three_mul_eq_orbital_add_carry (x : ℕ) :
+    3 * x = orbital x + 2 * (x &&& (2 * x)) := by
+  have := add_eq_xor_add_two_mul_and x (2 * x)
+  unfold orbital; omega
+
+/-- The orbital step never exceeds `3x`. -/
+theorem orbital_le_three_mul (x : ℕ) : orbital x ≤ 3 * x := by
+  have := three_mul_eq_orbital_add_carry x; omega
+
+/-- The orbital step equals `3x` exactly on the Fibbinary numbers (no two adjacent 1 bits). -/
+theorem orbital_eq_three_mul_iff (x : ℕ) : orbital x = 3 * x ↔ x &&& (2 * x) = 0 := by
+  have := three_mul_eq_orbital_add_carry x; omega
+
+/-- The orbital step keeps the lowest bit. -/
+theorem orbital_mod_two (x : ℕ) : orbital x % 2 = x % 2 := by
+  unfold orbital; rw [Nat.xor_mod_two_eq]; omega
+
+/-! ## 3. The jump-carry bridge -/
+
+/-- Read the base `B` digits of `n` in base `N` (baseNJumper). -/
+def reinterpret (B N n : ℕ) : ℕ := Nat.ofDigits N (Nat.digits B n)
+
+theorem reinterpret_digit {B : ℕ} (hB : 1 < B) (N q r : ℕ) (hr : r < B) :
+    reinterpret B N (B * q + r) = r + N * reinterpret B N q := by
+  unfold reinterpret
+  rcases Nat.eq_zero_or_pos (B * q + r) with h | h
+  · have hq : q = 0 := by
+      rcases Nat.eq_zero_or_pos q with h' | h'
+      · exact h'
+      · have : 0 < B * q := Nat.mul_pos (by omega) h'; omega
+    have hr0 : r = 0 := by omega
+    subst hq hr0; simp
+  · rw [Nat.digits_def' hB h]
+    simp only [Nat.ofDigits_cons]
+    congr 2
+    · rw [Nat.add_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hr]
+    · rw [Nat.add_comm, Nat.add_mul_div_left _ _ (by omega), Nat.div_eq_of_lt hr, zero_add]
+
+/-- No carries when adding `a` and `b` in base `B`: every digit sum stays below `B`. -/
+def NoCarry (B a b : ℕ) : Prop := ∀ k : ℕ, a / B ^ k % B + b / B ^ k % B < B
+
+theorem noCarry_shift {B a b : ℕ} (h : NoCarry B a b) : NoCarry B (a / B) (b / B) := by
+  intro k
+  have := h (k + 1)
+  rwa [pow_succ, mul_comm, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul] at this
+
+/-- **Jump additivity**: a base jump is additive exactly when the base `B` sum has no carries. -/
+theorem reinterpret_add_of_noCarry {B : ℕ} (hB : 1 < B) (N : ℕ) :
+    ∀ a b : ℕ, NoCarry B a b →
+      reinterpret B N (a + b) = reinterpret B N a + reinterpret B N b := by
+  intro a b
+  induction a using Nat.strong_induction_on generalizing b with
+  | _ a ih =>
+    intro h
+    by_cases ha : a = 0
+    · subst ha; simp [reinterpret]
+    have h0 := h 0
+    simp only [pow_zero, Nat.div_one] at h0
+    have ea := Nat.div_add_mod a B
+    have eb := Nat.div_add_mod b B
+    have hsum : a + b = B * (a / B + b / B) + (a % B + b % B) := by
+      rw [mul_add]; omega
+    rw [hsum, reinterpret_digit hB _ _ _ h0,
+      ih (a / B) (Nat.div_lt_self (by omega) hB) (b / B) (noCarry_shift h)]
+    conv_rhs => rw [← ea, ← eb]
+    rw [reinterpret_digit hB _ _ _ (Nat.mod_lt _ (by omega)),
+      reinterpret_digit hB _ _ _ (Nat.mod_lt _ (by omega))]
+    ring
+
+/-- **Kummer's carry count** (Mathlib): `(p - 1) v_p(C(n+k, k))` is the digit-sum defect,
+i.e. the number of carries in base `p` times `p - 1`. -/
+theorem kummer_carries (p : ℕ) [Fact p.Prime] (n k : ℕ) :
+    (p - 1) * padicValNat p (Nat.choose (n + k) k) =
+      (p.digits k).sum + (p.digits n).sum - (p.digits (n + k)).sum :=
+  sub_one_mul_padicValNat_choose_eq_sub_sum_digits'
+
+/-! ## 4. BEP locality: the first run of the floor walk near a deep multiple of 2^K -/
+
+theorem v2_lt {i K : ℕ} (hi0 : 0 < i) (hiK : i < 2 ^ K) : padicValNat 2 i < K := by
+  have h := Nat.le_of_dvd hi0 (pow_padicValNat_dvd (p := 2) (n := i))
+  exact (Nat.pow_lt_pow_iff_right (by norm_num)).mp (lt_of_le_of_lt h hiK)
+
+/-- **BEP locality**: `v₂(x + i) = v₂(i)` when `2^K ∣ x` and `0 < i < 2^K`. The floor walk's
+first run near a deep multiple of `2^K` looks exactly as it does near `0`. -/
+theorem v2_add {x i K : ℕ} (hx : 2 ^ K ∣ x) (hi0 : 0 < i) (hiK : i < 2 ^ K) :
+    padicValNat 2 (x + i) = padicValNat 2 i := by
+  set v := padicValNat 2 i
+  have hvK : v < K := v2_lt hi0 hiK
+  have hdi : 2 ^ v ∣ i := pow_padicValNat_dvd
+  have hndi : ¬ 2 ^ (v + 1) ∣ i := pow_succ_padicValNat_not_dvd hi0.ne'
+  have hdx : 2 ^ (v + 1) ∣ x := (pow_dvd_pow 2 (by omega)).trans hx
+  have hdx' : 2 ^ v ∣ x := (pow_dvd_pow 2 (by omega)).trans hx
+  apply le_antisymm
+  · by_contra hc
+    exact hndi ((Nat.dvd_add_right hdx).mp
+      ((padicValNat_dvd_iff_le (by omega)).mpr (by omega)))
+  · exact (padicValNat_dvd_iff_le (by omega)).mp (dvd_add hdx' hdi)
+
+/-! ## 5. The halving recursion principle -/
+
+lemma pow_half {m : ℕ} (hm : 1 ≤ m) : 2 ^ m = 2 * 2 ^ (m - 1) := by
+  rw [← pow_succ']; congr 1; omega
+
+/-- **Halving recursion principle**: a count that is invariant under the floor walk
+`L ↦ ⌊L/2⌋` (for `L ≥ 4`) is decided by the two leading binary digits of `L`. This is the
+shape of the right-special counts in the A401524 proof. -/
+theorem halving_recursion (F : ℕ → ℕ) (heven : ∀ M, 2 ≤ M → F (2 * M) = F M)
+    (hodd : ∀ M, 2 ≤ M → F (2 * M + 1) = F M) :
+    ∀ m q : ℕ, 1 ≤ m → q < 2 ^ m → F (2 ^ m + q) = if q < 2 ^ (m - 1) then F 2 else F 3 := by
+  intro m q hm hq
+  induction m, hm using Nat.le_induction generalizing q with
+  | base => interval_cases q <;> simp
+  | succ m hm ih =>
+    have hP : 2 ^ (m + 1) = 2 * 2 ^ m := by rw [pow_succ]; ring
+    have hm1 := pow_half hm
+    have h1 : 1 ≤ 2 ^ (m - 1) := Nat.one_le_two_pow
+    have hM : 2 ≤ 2 ^ m + q / 2 := by omega
+    have := ih (q / 2) (by omega)
+    rw [show m + 1 - 1 = m by omega]
+    rcases Nat.mod_two_eq_zero_or_one q with hq2 | hq2
+    · rw [show 2 ^ (m + 1) + q = 2 * (2 ^ m + q / 2) by omega, heven _ hM, this]
+      split_ifs <;> first | rfl | omega
+    · rw [show 2 ^ (m + 1) + q = 2 * (2 ^ m + q / 2) + 1 by omega, hodd _ hM, this]
+      split_ifs <;> first | rfl | omega
+
+end BBJumps
