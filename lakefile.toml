@@ -21,3 +21,7 @@ name = "Collatz"
 
 [[lean_lib]]
 name = "CarryFreezing"
+
+[[lean_lib]]
+name = "HalfFibonacci"
+roots = ["Applications.HalfFibonacci"]

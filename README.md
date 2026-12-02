@@ -264,6 +264,16 @@ Status, stated precisely:
   axioms `propext`, `Classical.choice`, `Quot.sound` only. (lefttosolve.com merged a different statement for this
   problem, so the proof is published here.)
 
+- [`Applications/HalfFibonacci.lean`](Applications/HalfFibonacci.lean): structure of the **Half-Fibonacci sequence,
+  OEIS A120424** (`a(0) = 1, a(1) = 3, a(n) = f(a(n-1)) + f(a(n-2))`, `f` halves even numbers). Proved:
+  no two consecutive terms are both divisible by 4; the parity patterns odd-odd-odd and even-odd-even never occur;
+  at least a third of the terms are even (`n ≤ 3 * evens n + 2`); and the **run-length law**: after two consecutive
+  odd terms `x, y`, exactly `v₂(y - x)` even terms follow. So the parity word is a sequence of blocks `O O E^v`, and
+  the open conjecture (density of even terms = 1/2) is equivalent to the average of `v` along the orbit being 2.
+  **That average is not proved**; over 300,000 terms it is 1.99956 and the run lengths follow `2^-k` closely.
+  Standalone (`import Mathlib`), no `sorry`, standard axioms. The same proofs compile against the
+  formal-conjectures module `FormalConjectures.OEIS.«120424»`.
+
 ## Where the principles were used
 
 - **OEIS A401524** (subword complexity of A400826): complete Lean proof of the closed formula. The block
