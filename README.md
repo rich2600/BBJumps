@@ -293,9 +293,11 @@ Status, stated precisely:
   construction needs primes of the form `d b^k + 1`).
   `data/a281189_exact_search.py` computes `a(n)` exactly up to a bound: it uses the lemma that a qualifying
   composite has a prime factor `≥ b` and enumerates `m = c * P` by cofactor. It reproduces OEIS `a(10)`, `a(13)`,
-  `a(15)`, `a(23)`, `a(64)` and the full brute-force list in base 26 up to 700000. Run on base 278 up to
-  494323337 it finds nothing smaller, so **`a(139) = 494323337`** (computer search, not a Lean proof). Proving
-  `a(76)` exactly would need a search to about `1.2·10^11`, far beyond OEIS's `2^27`.
+  `a(15)`, `a(23)`, `a(64)` and the full brute-force list in base 26 up to 700000. Run over all
+  `n = 76..150` with a cap of `5·10^8` (`data/a281189_batch_exact.py`), it determines **68 exact values** of
+  `a(n)` beyond the b-file (in `data/a281189_values.txt`; 44 are below the construction witnesses, e.g. `a(91) = 327793`)
+  and shows `a(n) > 5·10^8` for the other 7 (`n = 76, 79, 89, 113, 127, 131, 137`; OEIS had only `a(76) > 2^27`).
+  Computer search, cross-checked by the checker and by brute force below `10^7`; not Lean proofs.
 
 ## Where the principles were used
 

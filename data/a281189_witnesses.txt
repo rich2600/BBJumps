@@ -1,7 +1,7 @@
 # OEIS A281189: an explicit qualifying composite m in base b = 2n, for n = 76..150.
 # The OEIS b-file stops at n = 75 ("a(76) > 2^27"); these are upper bounds a(n) <= m, not necessarily a(n).
 # Columns: n  b  m  construction
-# Exact value known: n = 139 (a(139) = 494323337, exhaustive search). All other rows are upper bounds only.
+# Exact values for 68 of these n are in a281189_values.txt (often far below these witnesses).
 # C1: m = q*(d*b^k+1), d(q-1) = b; C2: m = (b^i+1)(b^j+1); C3: m = q*(1+b^l*x), x(q-1) = b^k;
 # n = 139 came from a multiplier search (23*139*154621). n = 76 and n = 139 are also checked in Lean
 # (Applications/A281189.lean). Re-check all rows with: python a281189_check.py a281189_witnesses.txt
