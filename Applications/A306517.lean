@@ -24,6 +24,8 @@ Proved here (no `sorry`, no `native_decide`; axioms `propext`, `Classical.choice
 * `grammar_counterexample`: the grammar conjecture of A306517, read substantively (minimality fails
   only through `T_a → 1 T_a 0`), is false: `180 = ra²(84)` is an excluded seed that is no 4-step image.
   Read literally (with its unspecified terminating strings) the conjecture is vacuous.
+* `S2_not_minimal`, `S2_not_minimal_one_step`: the 2-step iterates `S2 0 k` are cycle seeds but never
+  terms: each is reached in two steps from the smaller seed `x_k`, under either reading.
 -/
 
 namespace BBJumps.A306517
@@ -1085,5 +1087,40 @@ theorem grammar_counterexample :
     rw [show [1, 0, 1] ++ s' ++ [0, 0, 0] = ([1, 0, 1] ++ s') ++ List.replicate 3 0 by simp,
       val_zeros] at hs'
     omega
+
+/-! ## The 2-step seeds are never minimal
+
+The 2-step iterates `S2 0 k = 10 11 (0101011)^k 0100` are cycle seeds (`S2_is_cycle_seed`), but each is
+reached in two steps from the smaller seed `x_k`, so none of them is an A306517 term, under either
+reading of "seed". -/
+
+lemma x_lt_S2 (k : ℕ) : val (S0 0 k) < val (S2 0 k) := by
+  have h1 : val (S0 0 k) < val (S1 0 k) := by
+    rw [← ra_S0j, ra_val (S0_bits 0 k) (by simp [S0])]
+    have := ofDigits_pos_of_head (S := S0 0 k) (by simp [S0]); omega
+  have h2 : val (S1 0 k) < val (S2 0 k) := by
+    rw [← ra_S1j, ra_val (S1_bits 0 k) (by simp [S1])]
+    have := ofDigits_pos_of_head (S := S1 0 k) (by simp [S1]); omega
+  omega
+
+/-- `x_k` is also a one-step seed. -/
+theorem grammar_seed_is_seed1 (k : ℕ) : IsSeed1 (val (S0 0 k)) := by
+  refine ⟨rep k B0 ++ [1, 0, 1], ?_, by simp [S0], ?_⟩
+  · simp only [List.forall_mem_append]
+    exact ⟨bits_rep B_bits.1, by decide⟩
+  · rw [cycle]
+    simp [S0, List.append_assoc]
+
+/-- **No 2-step seed is minimal (cycle reading).** -/
+theorem S2_not_minimal (k : ℕ) :
+    ∃ m < val (S2 0 k), IsCycleSeed m ∧ ∃ t, ra^[t] m = val (S2 0 k) :=
+  ⟨val (S0 0 k), x_lt_S2 k, grammar_seed_is_cycle_seed k, 2, by
+    show ra (ra _) = _; rw [ra_S0j, ra_S1j]⟩
+
+/-- **No 2-step seed is minimal (one-step reading).** -/
+theorem S2_not_minimal_one_step (k : ℕ) :
+    ∃ m < val (S2 0 k), IsSeed1 m ∧ ∃ t, ra^[t] m = val (S2 0 k) :=
+  ⟨val (S0 0 k), x_lt_S2 k, grammar_seed_is_seed1 k, 2, by
+    show ra (ra _) = _; rw [ra_S0j, ra_S1j]⟩
 
 end BBJumps.A306517
