@@ -291,6 +291,9 @@ Status, stated precisely:
   (`494323337 = 23 * 139 * 154621`; base 278 is the one base up to 300 the published constructions miss).
   These are upper bounds, not exact values of `a(n)`; the conjecture for all `n` stays open (every known
   construction needs primes of the form `d b^k + 1`).
+  `data/a281189_exact_search.py` computes `a(n)` exactly up to a bound: it uses the lemma that a qualifying
+  composite has a prime factor `≥ b` and enumerates `m = c * P` by cofactor. It reproduces OEIS `a(10)`, `a(13)`,
+  `a(15)`, `a(23)`, `a(64)` and the full brute-force list in base 26 up to 700000.
 
 ## Where the principles were used
 
