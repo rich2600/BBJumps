@@ -26,6 +26,9 @@ Proved here (no `sorry`, no `native_decide`; axioms `propext`, `Classical.choice
   Read literally (with its unspecified terminating strings) the conjecture is vacuous.
 * `S2_not_minimal`, `S2_not_minimal_one_step`: the 2-step iterates `S2 0 k` are cycle seeds but never
   terms: each is reached in two steps from the smaller seed `x_k`, under either reading.
+* `iterate_not_minimal`: no iterate `ra^[t] x_k` with `t ≥ 1` is a term (both readings), although the
+  iterates at steps `4j` and `4j + 2` are cycle seeds (`S0_seed`, `S2_seed`; e.g. `four_step`, `six_step`).
+  So `x_k` is the only term in its own trajectory.
 -/
 
 namespace BBJumps.A306517
@@ -1122,5 +1125,107 @@ theorem S2_not_minimal_one_step (k : ℕ) :
     ∃ m < val (S2 0 k), IsSeed1 m ∧ ∃ t, ra^[t] m = val (S2 0 k) :=
   ⟨val (S0 0 k), x_lt_S2 k, grammar_seed_is_seed1 k, 2, by
     show ra (ra _) = _; rw [ra_S0j, ra_S1j]⟩
+
+/-! ## No later iterate of a grammar seed is minimal
+
+Every iterate `ra^[t] x_k` with `t ≥ 1` is reached from the smaller seed `x_k`, so none is an A306517
+term (`iterate_not_minimal`, both readings). The iterates at steps `4j` and `4j + 2` (the strings
+`S0 j k` and `S2 j k`) are genuine cycle seeds (`S0_seed`, `S2_seed`), so for the 4-step and 6-step
+iterates this is a real exclusion (`four_step`, `six_step`). -/
+
+lemma ra_gt (y : ℕ) (hy : 0 < y) : y < ra y := by
+  have hd : Nat.digits 2 y ≠ [] := Nat.digits_ne_nil_iff_ne_zero.mpr hy.ne'
+  have h0 := Nat.getLast_digit_ne_zero 2 hy.ne'
+  have h2 := Nat.digits_lt_base (b := 2) (m := y) (by norm_num) (List.getLast_mem hd)
+  have hlast : (Nat.digits 2 y).getLast hd = 1 := by omega
+  have hhead : (Nat.digits 2 y).reverse.head? = some 1 := by
+    rw [List.head?_reverse, List.getLast?_eq_getLast hd, hlast]
+  have := ofDigits_pos_of_head hhead
+  unfold ra; omega
+
+lemma iter_gt (y : ℕ) (hy : 0 < y) : ∀ t, 1 ≤ t → y < ra^[t] y := by
+  intro t ht
+  induction t with
+  | zero => omega
+  | succ t ih =>
+    rw [Function.iterate_succ_apply']
+    rcases Nat.eq_zero_or_pos t with rfl | htp
+    · exact ra_gt y hy
+    · have := ih htp; exact this.trans (ra_gt _ (by omega))
+
+lemma x_pos (k : ℕ) : 0 < val (S0 0 k) := by have := val_S0_mod k; omega
+
+/-- **No iterate `ra^[t] x_k` with `t ≥ 1` is an A306517 term** (both readings). -/
+theorem iterate_not_minimal (k t : ℕ) (ht : 1 ≤ t) :
+    ∃ m < ra^[t] (val (S0 0 k)), IsCycleSeed m ∧ IsSeed1 m ∧
+      ∃ t', ra^[t'] m = ra^[t] (val (S0 0 k)) :=
+  ⟨val (S0 0 k), iter_gt _ (x_pos k) t ht, grammar_seed_is_cycle_seed k, grammar_seed_is_seed1 k,
+    t, rfl⟩
+
+lemma cycle_from (j k : ℕ) : ∀ i, ra^[4 * i] (val (S0 j k)) = val (S0 (j + i) k)
+  | 0 => rfl
+  | i + 1 => by
+    rw [show 4 * (i + 1) = 4 + 4 * i by ring, Function.iterate_add_apply, cycle_from j k i, cycle]
+    rfl
+
+lemma ones_split (i j : ℕ) : List.replicate (j + i) 1 = List.replicate i 1 ++ List.replicate j 1 := by
+  rw [Nat.add_comm, List.replicate_add]
+
+lemma zeros_comm (j : ℕ) : List.replicate j 0 ++ [0, 0] = 0 :: 0 :: List.replicate j 0 := by
+  rw [show (0 :: 0 :: List.replicate j 0) = List.replicate (j + 2) 0 from rfl, List.replicate_add]
+  rfl
+
+lemma ones_swap (i j : ℕ) (L : List ℕ) :
+    List.replicate j 1 ++ (List.replicate i 1 ++ L) = List.replicate i 1 ++ (List.replicate j 1 ++ L) := by
+  rw [← List.append_assoc, ← List.append_assoc, ← List.replicate_add, ← List.replicate_add, Nat.add_comm]
+
+lemma zeros_comm2 (a b : ℕ) :
+    List.replicate a 0 ++ (List.replicate b 0 ++ [0, 0]) = 0 :: 0 :: (List.replicate a 0 ++ List.replicate b 0) := by
+  rw [← List.append_assoc, ← List.replicate_add, zeros_comm, List.replicate_add]
+
+/-- The `4j`-step iterates `S0 j k` are cycle seeds. -/
+theorem S0_seed (j k : ℕ) : IsCycleSeed (val (S0 j k)) := by
+  refine ⟨List.replicate j 1 ++ rep k B0 ++ [1, 0, 1] ++ List.replicate j 0, ?_, ?_, ?_⟩
+  · simp only [List.forall_mem_append]
+    exact ⟨⟨⟨bits_repl (by norm_num), bits_rep B_bits.1⟩, by decide⟩, bits_repl (by norm_num)⟩
+  · simp [S0, List.append_assoc]
+  · intro i
+    rw [cycle_from]
+    simp only [S0, List.replicate_add, List.append_assoc]
+    rw [ones_swap]
+
+/-- The `(4j+2)`-step iterates `S2 j k` are cycle seeds. -/
+theorem S2_seed (j k : ℕ) : IsCycleSeed (val (S2 j k)) := by
+  refine ⟨List.replicate j 1 ++ [1, 1] ++ rep k B2 ++ [0, 1] ++ List.replicate j 0, ?_, ?_, ?_⟩
+  · simp only [List.forall_mem_append]
+    exact ⟨⟨⟨⟨bits_repl (by norm_num), by decide⟩, bits_rep B_bits.2.2.1⟩, by decide⟩,
+      bits_repl (by norm_num)⟩
+  · simp [S2, List.append_assoc, zeros_comm]
+  · intro i
+    have h2 : ∀ x, ra^[2] x = ra (ra x) := fun x => rfl
+    have hc : ra^[4 * i] (val (S2 j k)) = val (S2 (j + i) k) := by
+      have : val (S2 j k) = ra^[2] (val (S0 j k)) := by rw [h2, ra_S0j, ra_S1j]
+      rw [this, ← Function.iterate_add_apply, Nat.add_comm, Function.iterate_add_apply, cycle_from,
+        h2, ra_S0j, ra_S1j]
+    rw [hc]
+    simp only [S2, ones_split, List.replicate_add, List.append_assoc, List.cons_append,
+      List.nil_append, zeros_comm2]
+    rw [ones_swap]
+
+/-- **The 4-step iterate** `10 1 (1010010)^k 101 0 00` is a cycle seed but not an A306517 term. -/
+theorem four_step (k : ℕ) : ra^[4] (val (S0 0 k)) = val (S0 1 k) ∧ IsCycleSeed (val (S0 1 k)) ∧
+    ∃ m < val (S0 1 k), IsCycleSeed m ∧ IsSeed1 m ∧ ∃ t, ra^[t] m = val (S0 1 k) := by
+  have e : ra^[4] (val (S0 0 k)) = val (S0 1 k) := cycle 0 k
+  refine ⟨e, S0_seed 1 k, ?_⟩
+  rw [← e]; exact iterate_not_minimal k 4 (by norm_num)
+
+/-- **The 6-step iterate** `10 1 11 (0101011)^k 0100 0` is a cycle seed but not an A306517 term. -/
+theorem six_step (k : ℕ) : ra^[6] (val (S0 0 k)) = val (S2 1 k) ∧ IsCycleSeed (val (S2 1 k)) ∧
+    ∃ m < val (S2 1 k), IsCycleSeed m ∧ IsSeed1 m ∧ ∃ t, ra^[t] m = val (S2 1 k) := by
+  have e : ra^[6] (val (S0 0 k)) = val (S2 1 k) := by
+    rw [show 6 = 2 + 4 by rfl, Function.iterate_add_apply, cycle 0 k]
+    show ra (ra _) = _; rw [ra_S0j, ra_S1j]
+  refine ⟨e, S2_seed 1 k, ?_⟩
+  rw [← e]; exact iterate_not_minimal k 6 (by norm_num)
 
 end BBJumps.A306517

@@ -279,7 +279,9 @@ Status, stated precisely:
   (`observation`, `minimality_one_step_all`). Also: the literal OEIS minimality clause excludes every seed
   (`literal_minimality_fails`), and the grammar conjecture is vacuous or false depending on reading
   (`grammar_counterexample`: `180 = ra²(84)`). The 2-step iterates `10 11 (0101011)^k 0100` are cycle seeds but
-  never terms, since `x_k` reaches each in two steps (`S2_not_minimal`, both readings). Kernel-checked finite steps use `decide +kernel`, not
+  never terms, since `x_k` reaches each in two steps (`S2_not_minimal`, both readings). More generally every
+  iterate at step `4j` or `4j + 2` is a cycle seed but never a term (`iterate_not_minimal`, `four_step`,
+  `six_step`): `x_k` is the only term in its own trajectory. Kernel-checked finite steps use `decide +kernel`, not
   `native_decide`.
 
 - [`Applications/A281189.lean`](Applications/A281189.lean) and [`data/`](data): **OEIS A281189** past the
