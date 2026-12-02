@@ -25,3 +25,7 @@ name = "CarryFreezing"
 [[lean_lib]]
 name = "HalfFibonacci"
 roots = ["Applications.HalfFibonacci"]
+
+[[lean_lib]]
+name = "A306517"
+roots = ["Applications.A306517"]

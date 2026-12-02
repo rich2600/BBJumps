@@ -273,6 +273,13 @@ Status, stated precisely:
   **That average is not proved**; over 300,000 terms it is 1.99956 and the run lengths follow `2^-k` closely.
   Standalone (`import Mathlib`), no `sorry`, standard axioms. The same proofs compile against the
   formal-conjectures module `FormalConjectures.OEIS.«120424»`.
+- [`Applications/A306517.lean`](Applications/A306517.lean): **OEIS A306517** (binary Reverse-and-Add 4-cycle
+  seeds). Every grammar string `10 (1010010)^k 101 00` is a term: it seeds an infinite non-palindromic
+  4-cycle (`cycle_iter`) and lies in the trajectory of no smaller seed, under both readings of "cycle"
+  (`observation`, `minimality_one_step_all`). Also: the literal OEIS minimality clause excludes every seed
+  (`literal_minimality_fails`), and the grammar conjecture is vacuous or false depending on reading
+  (`grammar_counterexample`: `180 = ra²(84)`). Kernel-checked finite steps use `decide +kernel`, not
+  `native_decide`.
 
 ## Where the principles were used
 
@@ -283,6 +290,11 @@ Status, stated precisely:
 - **OEIS A006946**, step R2.H2.R1.H1 (independence numbers of de Bruijn graphs, orders 3 to 17): the orbital
   view (rotation orbits are odd cycles) plus a gap-counting identity, with Lichiardopol's forcing chain for the
   final `+1`. Submitted to lefttosolve.com as PR #173001.
+
+- **OEIS A306517** (Reverse-and-Add in base 2): the block calculus turns each step into a polynomial
+  identity (carry freezing, principle 6, at the level of whole blocks); minimality uses the two-ended
+  window lemma, a jump-carry bridge (principle 3) for `x + reverse(x)`: the low and high `a` bits of
+  `ra z` depend only on the low and high `a` bits of `z`, up to one carry.
 
 ## Limits
 
