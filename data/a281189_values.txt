@@ -2,12 +2,14 @@
 # EXACT: a(n) by exhaustive search (data/a281189_batch_exact.py, cap 5*10^8; same algorithm as
 #   data/a281189_exact_search.py). Every exact value re-checked by data/a281189_check.py; the 48 values
 #   <= 10^7 also confirmed minimal by an independent brute-force scan. Computer search, not Lean proofs.
-# BOUND: no qualifying composite up to 5*10^8; the upper bound is the witness in a281189_witnesses.txt.
+# BOUND: no qualifying composite up to the lower bound; the upper bound is the witness in a281189_witnesses.txt.
+# Values beyond 5*10^8 come from data/a281189_fast_exact.py (numba; regimes split at T = b^2, digit-sum filter mod b-1),
+#   which agrees with all 75 earlier results at the 5*10^8 cap.
 # Columns: n  b  status  value (EXACT) | lower upper (BOUND)
-76 152 BOUND 500000000 121705218051
+76 152 EXACT 523454731
 77 154 EXACT 3782731
 78 156 EXACT 24727
-79 158 BOUND 500000000 1432014987634880982664755078709251
+79 158 EXACT 651121787
 80 160 EXACT 26281
 81 162 EXACT 27721
 82 164 EXACT 30919777
@@ -17,7 +19,7 @@
 86 172 EXACT 6360565
 87 174 EXACT 30857
 88 176 EXACT 31417
-89 178 BOUND 500000000 223362377965
+89 178 EXACT 5029159195
 90 180 EXACT 33001
 91 182 EXACT 327793
 92 184 EXACT 256693
