@@ -281,6 +281,14 @@ Status, stated precisely:
   (`grammar_counterexample`: `180 = ra²(84)`). Kernel-checked finite steps use `decide +kernel`, not
   `native_decide`.
 
+- [`Applications/A281189.lean`](Applications/A281189.lean) and [`data/`](data): **OEIS A281189** past the
+  b-file (which stops at `n = 75`). A qualifying composite for every `n = 76..150` (bases 152 to 300), in
+  `data/a281189_witnesses.txt` with an independent checker `data/a281189_check.py`. Two are proved in Lean
+  against the lefttosolve definitions: `case_76` (`121705218051 = 3 * (76 * 152^4 + 1)`) and `case_139`
+  (`494323337 = 23 * 139 * 154621`; base 278 is the one base up to 300 the published constructions miss).
+  These are upper bounds, not exact values of `a(n)`; the conjecture for all `n` stays open (every known
+  construction needs primes of the form `d b^k + 1`).
+
 ## Where the principles were used
 
 - **OEIS A401524** (subword complexity of A400826): complete Lean proof of the closed formula. The block

@@ -29,3 +29,7 @@ roots = ["Applications.HalfFibonacci"]
 [[lean_lib]]
 name = "A306517"
 roots = ["Applications.A306517"]
+
+[[lean_lib]]
+name = "A281189"
+roots = ["Applications.A281189"]
