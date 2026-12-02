@@ -294,9 +294,9 @@ Status, stated precisely:
   `data/a281189_exact_search.py` computes `a(n)` exactly up to a bound: it uses the lemma that a qualifying
   composite has a prime factor `≥ b` and enumerates `m = c * P` by cofactor. It reproduces OEIS `a(10)`, `a(13)`,
   `a(15)`, `a(23)`, `a(64)` and the full brute-force list in base 26 up to 700000. Run over all
-  `n = 76..150` with a cap of `5·10^8` (`data/a281189_batch_exact.py`), it determines **71 exact values** of
+  `n = 76..150` with a cap of `5·10^8` (`data/a281189_batch_exact.py`), it determines **74 exact values** of
   `a(n)` beyond the b-file (in `data/a281189_values.txt`), e.g. `a(76) = 523454731` (OEIS had only `a(76) > 2^27`)
-  and `a(91) = 327793`; the remaining 4 (`n = 113, 127, 131, 137`) have lower bounds listed there. Values past `5·10^8` use
+  and `a(91) = 327793`; the remaining 1 (`n = 137`) have lower bounds listed there. Values past `5·10^8` use
   `data/a281189_fast_exact.py` (numba). Computer search, cross-checked by the checker and by brute force below `10^7`; not Lean proofs.
 
 ## Where the principles were used
